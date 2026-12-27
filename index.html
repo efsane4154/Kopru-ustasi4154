@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Köprü Ustası</title>
+<meta name="claude:search" content="Köprü Ustası, telefonda oynanan fizik tabanlı köprü inşa oyunu. Ahşap, çelik ve halatla köprü kurup araçları geçirirsin; zayıf köprüler yıkılır. 16 bölüm, ayarlar ve nasıl oynanır sayfası var.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* layout: full-screen canvas, HUD top, material dock bottom, sheets as overlays. single committed look */
+:root{--ink:#f4f1e8;--mute:#a9b7c9;--panel:#14233acc;--solid:#152640;--line:#ffffff26;--hi:#ffc93c;--go:#35c46a;--bad:#ff5a4d;--disp:'Chakra Petch',system-ui,sans-serif;color-scheme:dark}
+html,body{height:100%;overflow:hidden;background:#10203a;color:var(--ink);font:14px/1.45 Rubik,system-ui,sans-serif}
+body{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:500 14px Rubik,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.95)}button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}button:disabled{opacity:.4}
+button.on{background:var(--hi);color:#1b1606;border-color:var(--hi)}button.go{background:var(--go);border-color:#8ff0b3;color:#06210f;font-weight:700}
+.hud{position:fixed;z-index:2;left:0;right:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#top{top:0;padding-block:calc(env(safe-area-inset-top,0px) + 8px) 0;display:flex;gap:8px;align-items:center}
+#title{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 10px}
+#title b{font:700 15px var(--disp);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#title span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#bar{height:5px;background:#0006;border-radius:3px;margin-top:3px;overflow:hidden}#bar i{display:block;height:100%;background:var(--go)}
+#tip{position:fixed;z-index:1;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 70px);max-width:460px;margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}
+#dock{bottom:0;padding-block:8px calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:6px;justify-content:center}
+#mats{overflow-x:auto;justify-content:safe center}
+#mats button{flex:0 0 auto;text-align:left;padding:6px 10px;line-height:1.2}
+#mats small{display:block;opacity:.75;font-size:11px}
+#mats i{display:inline-block;width:18px;height:6px;border-radius:3px;margin-right:5px;vertical-align:middle}
+#tools button{flex:1;min-width:0;max-width:92px;padding:8px 2px;font-size:12px;line-height:1.2}
+#tools em{display:block;font-style:normal;font-size:18px}
+.screen{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;background:#0c182ccc}
+.screen>.box{width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;gap:12px}
+#menu{background:linear-gradient(#0c182c22,#0c182c99)}
+h1{font:700 clamp(40px,13vw,62px)/.95 var(--disp);margin:0;text-align:center;letter-spacing:.01em;text-shadow:0 4px 0 #7a2e1c}
+h2{font:700 24px var(--disp);margin:0}h3{font:700 16px var(--disp);margin:8px 0 0;color:var(--hi)}
+.sub{text-align:center;margin:0 0 20px}
+.big{padding:14px;font-size:17px}
+.lv{display:flex;align-items:center;gap:12px;text-align:left;background:var(--solid)}
+.lv b{font:700 22px var(--disp);width:30px}.lv span{flex:1;min-width:0}.lv small{display:block;color:var(--mute)}.stars{color:var(--hi);letter-spacing:2px;white-space:nowrap}
+.card{background:var(--solid);border:1px solid var(--line);border-radius:16px;padding:16px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:10px}.opt button{min-width:84px}
+table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+ul{margin:6px 0;padding-left:18px}
+#result .stars{font-size:46px;text-align:center}
+body:has(.screen) .hud,body:has(.screen) #tip{visibility:hidden}
+#root{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+#root.rot{transform-origin:0 0;--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+.hud{padding-left:max(10px,var(--sl));padding-right:max(10px,var(--sr))}
+#top{padding-block:calc(var(--st) + 6px) 0}
+#title{flex:0 1 360px;margin-right:auto;padding:3px 10px}
+#top button{padding:7px 12px}
+#tip{top:calc(var(--st) + 58px);left:max(16px,var(--sl));right:calc(var(--sr) + 92px);max-width:520px;font-size:12px}
+#dock{right:calc(var(--sr) + 80px);padding-block:0 calc(var(--sb) + 6px);padding-right:0}
+#mats{justify-content:safe flex-start;gap:5px;scrollbar-width:none}
+#mats button{padding:5px 9px}
+#tools{left:auto;right:max(8px,var(--sr));top:calc(var(--st) + 54px);bottom:calc(var(--sb) + 6px);width:70px;padding:0;display:flex;flex-direction:column;gap:4px}
+#tools button{flex:1;min-height:0;padding:0 2px;font-size:11px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#tools em{font-style:normal;font-size:15px;line-height:1.1}
+.screen{padding:12px max(16px,var(--sr)) 16px max(16px,var(--sl))}
+.screen>.box{max-width:680px;gap:8px}
+h1{font-size:44px}h1 br{display:none}.sub{margin:0 0 8px}
+#menu>.box{max-width:420px}
+#levels>.box{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));max-width:900px;align-content:start}
+#levels h2,#levels>.box>button:last-child{grid-column:1/-1}
+#levels .lv{padding:8px 10px}.lv small{font-size:11px;line-height:1.3}
+#settings .card{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+#result .stars{font-size:34px}#result .card{padding:10px 16px}#result p{margin:6px 0}#result h2{text-align:center}
+</style>
+<div id="root">
+<canvas id="cv" aria-label="Köprü inşa alanı"></canvas>
+<div class="hud" id="top"><button id="bBack" aria-label="Menü">☰</button><div id="title"><b></b><span></span><div id="bar"><i></i></div></div><button id="bFit" aria-label="Görünümü sığdır">⤢</button><button id="bSet" aria-label="Ayarlar">⚙</button></div>
+<div id="tip"></div>
+<div class="hud" id="dock"><div class="row" id="mats"></div></div>
+<div class="hud" id="tools"></div>
+<div id="layer"></div>
+</div>
+<script>
+const G=9.81;
+const MATS={
+ road:{name:'Ahşap Yol',cost:100,mass:90,EA:2e7,T:70e3,C:260e3,max:2.3,deck:1,wheel:68e3,col:'#8a5a33'},
+ hroad:{name:'Çelik Yol',cost:220,mass:170,EA:3e7,T:320e3,C:700e3,max:2.3,deck:1,wheel:160e3,col:'#4a5563'},
+ wood:{name:'Ahşap',cost:60,mass:28,EA:1.1e7,T:180e3,C:190e3,max:3.3,col:'#c98d4b'},
+ steel:{name:'Çelik',cost:170,mass:65,EA:2.8e7,T:650e3,C:620e3,max:4.5,col:'#c4553d'},
+ cable:{name:'Halat',cost:80,mass:9,EA:1.6e7,T:450e3,C:0,max:18,col:'#d9dee6',tensionOnly:1},
+ bamboo:{name:'Bambu',cost:40,mass:14,EA:7e6,T:100e3,C:85e3,max:2.9,col:'#9fbf4a'},
+ iron:{name:'Demir',cost:115,mass:60,EA:2.2e7,T:340e3,C:330e3,max:3.8,col:'#78828e'},
+ concrete:{name:'Beton',cost:95,mass:200,EA:3e7,T:260e3,C:1100e3,max:3.2,col:'#b9b4a8'},
+ titan:{name:'Titanyum',cost:290,mass:38,EA:3e7,T:900e3,C:850e3,max:4.5,col:'#8fd0e8'},
+ carbon:{name:'Karbon',cost:420,mass:14,EA:3.2e7,T:1100e3,C:750e3,max:5,col:'#2b2f38'},
+ xcable:{name:'Kalın Halat',cost:150,mass:24,EA:3e7,T:1000e3,C:0,max:30,col:'#ffd166',tensionOnly:1},
+ croad:{name:'Beton Yol',cost:170,mass:240,EA:3e7,T:150e3,C:1000e3,max:2.3,deck:1,wheel:240e3,col:'#9a958a'}
+};
+const VEH={
+ car:{name:'Otomobil',m:1500,len:3.2,h:1.3,r:.4,w:[-1.05,1.05],v:3.6,col:'#e8453c'},
+ pickup:{name:'Kamyonet',m:3200,len:4,h:1.6,r:.45,w:[-1.35,1.3],v:3.3,col:'#2f80ed'},
+ van:{name:'Minibüs',m:5500,len:4.6,h:2.1,r:.45,w:[-1.5,1.5],v:3.2,col:'#f2b705'},
+ truck:{name:'Kamyon',m:10000,len:5.8,h:2.5,r:.55,w:[-2,-.7,1.9],v:3,col:'#27ae60'},
+ bus:{name:'Otobüs',m:14000,len:7.6,h:2.5,r:.55,w:[-2.7,-1.4,1.6,2.8],v:3,col:'#8e44ad'},
+ semi:{name:'Tır',m:22000,len:10,h:2.8,r:.55,w:[-4.3,-3,-1.7,2.3,3.9],v:2.7,col:'#d35400'},
+ tank:{name:'Tank',m:32000,len:7,h:2,r:.55,w:[-2.7,-1.62,-.54,.54,1.62,2.7],v:2.3,col:'#5d6b3a'},
+ mixer:{name:'Beton Mikseri',m:18000,len:6.6,h:2.6,r:.55,w:[-2.3,-1,.3,2.3],v:2.8,col:'#e6781e'},
+ crane:{name:'Vinç',m:28000,len:8,h:2.4,r:.55,w:[-3.2,-1.9,-.6,1.6,3.1],v:2.5,col:'#f4c20d'},
+ heavy:{name:'Ağır Nakliye',m:45000,len:12,h:2.8,r:.55,w:[-5.3,-4,-2.7,-1.4,-.1,1.2,3.5,5.1],v:2.2,col:'#c0392b'}
+};
+// --- reference designs (used for hints) ---
+function deck(S,m){const o=[];for(let x=0;x<S;x+=2)o.push([m,x,0,x+2,0]);return o}
+function truss(S,d,web,chord,ends){const o=[];for(let x=0;x<S;x+=2){o.push([web,x,0,x+1,d]);o.push([web,x+1,d,x+2,0]);if(x+2<S)o.push([chord,x+1,d,x+3,d])}
+ if(ends){o.push([chord,0,d,1,d]);o.push([chord,S-1,d,S,d])}return o}
+function stays(S,H,xs){const o=[];for(const x of xs){o.push(['cable',x<=S/2?0:S,H,x,0])}return o}
+function piered(S,d,web,chord,ps){const o=truss(S,d,web,chord,1).filter(b=>!(b[0]===chord&&b[2]===d&&b[4]===d&&ps.includes((b[1]+b[3])/2)&&b[3]-b[1]===2));
+ for(const p of ps)o.push([chord,p-1,d,p,d],[chord,p,d,p+1,d],[chord,p,0,p,d]);return o}
+function arch(S,ys,web,chord){const o=[];let px=0,py=ys[0];ys.forEach((y,i)=>{const x=2*i+1;o.push([web,x-1,0,x,y],[web,x,y,x+1,0],[chord,px,py,x,y]);px=x;py=y});o.push([chord,px,py,S,ys[0]]);return o}
+const thick=(S,H,xs)=>stays(S,H,xs).map(b=>(b[0]='xcable',b));
+const range=(a,b,s)=>{const o=[];for(let x=a;x<=b;x+=s)o.push(x);return o};
+const LEVELS=[
+ {name:'Dere Geçidi',span:8,theme:'day',water:-7,mats:['road','bamboo','wood'],veh:['car'],budget:2900,
+  anchors:[[0,0],[8,0],[0,-2],[8,-2]],
+  tip:'Önce yolu iki yaka arasına döşe. Sonra altını ahşapla üçgenler oluşturarak destekle.',
+  sol:()=>[...deck(8,'road'),...truss(8,-2,'wood','wood',1)]},
+ {name:'Orman Vadisi',span:12,theme:'forest',water:-8,mats:['road','bamboo','wood'],veh:['car','pickup'],budget:4300,
+  anchors:[[0,0],[12,0],[0,-2],[12,-2]],
+  tip:'Kare şekiller yamulur, üçgenler yamulmaz. Her karenin içine bir çapraz koy.',
+  sol:()=>[...deck(12,'road'),...truss(12,-2,'wood','wood',1)]},
+ {name:'Kızıl Kanyon',span:16,theme:'sunset',water:-12,mats:['road','wood','iron','steel'],veh:['truck'],budget:9000,
+  anchors:[[0,0],[16,0],[0,-3],[16,-3]],
+  tip:'Ağır yükte en çok zorlanan yer alt başlıktır. Oraya çelik, çaprazlara ahşap kullan.',
+  sol:()=>[...deck(16,'road'),...truss(16,-3,'wood','steel',1)]},
+ {name:'Nehir Ayağı',span:24,theme:'day',water:-7,mats:['road','bamboo','wood','iron','steel'],veh:['van','truck'],budget:9200,
+  anchors:[[0,0],[24,0],[12,-2],[0,-2],[24,-2]],piers:[[12,-2]],
+  tip:'Ortadaki ayak köprüyü ikiye böler. İki kısa köprü, bir uzun köprüden çok daha güçlüdür.',
+  sol:()=>{const o=[...deck(24,'road'),...truss(24,-2,'wood','wood',1)];o.push(['wood',11,-2,12,-2],['wood',12,-2,13,-2],['wood',12,0,12,-2]);return o}},
+ {name:'Asma Halatlar',span:20,theme:'night',water:-9,mats:['road','wood','iron','steel','cable','xcable'],veh:['pickup','truck'],budget:11500,
+  anchors:[[0,0],[20,0],[0,8],[20,8]],towers:[[0,8],[20,8]],
+  tip:'Halat yalnızca çekilmeye dayanır. Kulelerin tepesinden yol düğümlerine halat ger.',
+  sol:()=>[...deck(20,'road'),...stays(20,8,range(2,18,2))]},
+ {name:'Kar Geçidi',span:24,theme:'snow',water:-12,mats:['road','hroad','wood','concrete','iron','steel'],veh:['bus'],budget:30000,
+  anchors:[[0,0],[24,0],[0,-4],[24,-4]],
+  tip:'Otobüs ağırdır: ahşap yol dayanmayabilir. Derin bir çelik kafes kur.',
+  sol:()=>[...deck(24,'hroad'),...truss(24,-4,'steel','steel',1)]},
+ {name:'Boğaz Köprüsü',span:28,theme:'sunset',water:-10,mats:['road','hroad','wood','iron','steel','titan','cable','xcable'],veh:['truck','semi'],budget:27000,
+  anchors:[[0,0],[28,0],[0,10],[28,10],[0,-3],[28,-3]],towers:[[0,10],[28,10]],
+  tip:'Halat ve çelik kafesi birlikte kullan. Uzun açıklıkta yükü kulelere aktar.',
+  sol:()=>[...deck(28,'hroad'),...truss(28,-3,'wood','steel',1),...stays(28,10,range(4,24,4))]},
+ {name:'Büyük Sınav',span:32,theme:'night',water:-9,mats:['road','hroad','croad','wood','steel','titan','carbon','cable','xcable'],veh:['bus','tank'],budget:45000,
+  anchors:[[0,0],[32,0],[16,-3],[0,10],[32,10],[0,-3],[32,-3]],towers:[[0,10],[32,10]],piers:[[16,-3]],
+  tip:'Tank 32 ton! Çelik yol, çelik alt başlık, orta ayak ve halat: hepsine ihtiyacın var.',
+  sol:()=>{const o=[...deck(32,'hroad'),...truss(32,-3,'steel','steel',1),...stays(32,10,[4,6,8,10,22,24,26,28])];o.push(['steel',15,-3,16,-3],['steel',16,-3,17,-3],['steel',16,0,16,-3]);return o}},
+ {name:'Bambu Koyu',span:14,theme:'forest',water:-7,mats:['road','bamboo','wood'],veh:['car','van'],
+  anchors:[[0,0],[14,0],[0,-2],[14,-2]],tip:'Bambu ucuz ve hafif ama zayıf. En çok zorlanan alt parçalara ahşap koy.',
+  sol:()=>[...deck(14,'road'),...truss(14,-2,'bamboo','wood',1)]},
+ {name:'Demir Yamaç',span:20,theme:'autumn',water:-11,mats:['road','hroad','wood','iron'],veh:['mixer'],
+  anchors:[[0,0],[20,0],[0,-3],[20,-3]],tip:'Demir çelikten ucuzdur. 18 tonluk mikser için çelik yol kullan.',
+  sol:()=>[...deck(20,'hroad'),...truss(20,-3,'iron','iron',1)]},
+ {name:'Taş Kemer',span:24,theme:'desert',water:-12,mats:['road','hroad','wood','iron','steel','concrete'],veh:['truck','bus'],
+  anchors:[[0,0],[24,0],[0,-5],[24,-5]],tip:'Beton basınca çok dayanır, çekmeye dayanmaz. Aşağıdan yukarı kavisli bir kemer kur.',
+  sol:()=>[...deck(24,'hroad'),...arch(24,[-4,-3,-3,-2,-2,-2,-2,-2,-2,-3,-3,-4],'steel','concrete'),['concrete',0,-5,1,-4],['concrete',23,-4,24,-5]].filter(b=>!(b[0]==='concrete'&&((b[1]===0&&b[2]===-4)||(b[3]===24&&b[4]===-4))))},
+ {name:'Çöl Seferi',span:30,theme:'desert',water:-8,mats:['road','hroad','bamboo','wood','iron'],veh:['van','truck','mixer'],
+  anchors:[[0,0],[30,0],[0,-2],[30,-2],[10,-2],[20,-2]],piers:[[10,-2],[20,-2]],tip:'İki ayak, üç kısa açıklık demektir. Her açıklığı ayrı ayrı destekle.',
+  sol:()=>[...deck(30,'hroad'),...piered(30,-2,'iron','iron',[10,20])]},
+ {name:'Dev Asma Köprü',span:36,theme:'sunset',water:-11,mats:['road','hroad','iron','steel','titan','cable','xcable'],veh:['semi','crane'],
+  anchors:[[0,0],[36,0],[0,-3],[36,-3],[0,12],[36,12]],towers:[[0,12],[36,12]],tip:'Uzun açıklıkta yükü kalın halatlarla kulelere taşı.',
+  sol:()=>[...deck(36,'hroad'),...truss(36,-3,'iron','titan',1),...thick(36,12,[6,10,14,22,26,30])]},
+ {name:'Volkan Geçidi',span:28,theme:'volcano',water:-10,mats:['croad','hroad','iron','concrete','titan'],veh:['crane','mixer'],
+  anchors:[[0,0],[28,0],[0,-4],[28,-4]],tip:'Lavın üstünde hata yok. 28 tonluk vinç için derin bir titanyum kafes gerekir.',
+  sol:()=>[...deck(28,'hroad'),...truss(28,-4,'titan','titan',1),['titan',0,-4,2,0],['titan',28,-4,26,0]]},
+ {name:'Buzul Fiyordu',span:40,theme:'snow',water:-10,mats:['road','hroad','steel','titan','carbon','cable','xcable'],veh:['semi','tank'],
+  anchors:[[0,0],[40,0],[0,-3],[40,-3],[20,-3],[0,12],[40,12]],piers:[[20,-3]],towers:[[0,12],[40,12]],tip:'Karbon çok hafif ve güçlüdür ama pahalıdır. Yalnızca gereken yerde kullan.',
+  sol:()=>[...deck(40,'hroad'),...piered(40,-3,'steel','titan',[20]),...thick(40,12,[6,10,14,26,30,34])]},
+ {name:'Efsane Köprü',span:48,theme:'night',water:-10,mats:Object.keys(MATS),veh:['heavy','tank'],
+  anchors:[[0,0],[48,0],[0,-3],[48,-3],[16,-3],[32,-3],[0,12],[48,12]],piers:[[16,-3],[32,-3]],towers:[[0,12],[48,12]],tip:'45 tonluk ağır nakliye! Bildiğin her şeyi kullan.',
+  sol:()=>[...deck(48,'croad'),...piered(48,-3,'titan','titan',[16,32]),...thick(48,12,[8,12,36,40])]}
+];
+const blen=(b)=>Math.hypot(b[3]-b[1],b[4]-b[2]);
+const costOf=(bs)=>Math.round(bs.reduce((s,b)=>s+blen(b)*MATS[b[0]].cost,0));
+
+LEVELS.forEach(L=>{if(!L.budget)L.budget=Math.ceil(costOf(L.sol())*1.22/100)*100});
+function Sim(level,design,onEvent){
+ const nodes=[],map={},beams=[];
+ const key=(x,y)=>x.toFixed(2)+','+y.toFixed(2);
+ function node(x,y){const k=key(x,y);if(k in map)return map[k];const fixed=level.anchors.some(a=>Math.abs(a[0]-x)<.01&&Math.abs(a[1]-y)<.01);
+  nodes.push({x,y,vx:0,vy:0,fx:0,fy:0,m:45,fixed,wet:false});return map[k]=nodes.length-1}
+ for(const d of design){const a=node(d[1],d[2]),b=node(d[3],d[4]),M=MATS[d[0]],L=blen(d);
+  nodes[a].m+=M.mass*L/2;nodes[b].m+=M.mass*L/2;
+  const k=Math.min(M.EA/L,1.4e7);
+  beams.push({a,b,L,L0:L,M,type:d[0],k,f:0,s:0,broken:false,
+   Cmax:M.C*Math.min(1,Math.pow(2.5/L,2)),c:0})}
+ for(const b of beams){const m=Math.min(nodes[b.a].m,nodes[b.b].m);b.c=.35*Math.sqrt(b.k*m)}
+ const sim={nodes,beams,t:0,veh:null,vi:0,state:'run',maxStress:0,broke:0,reason:'',best:-99,stall:0,next:1.4};
+ function spawn(){const V=VEH[level.veh[sim.vi]];const n=V.w.length;
+  const kc=V.m*G/(n*.05);
+  sim.veh={V,type:level.veh[sim.vi],x:-V.len/2-.6,y:V.r+.14+V.h/2-.02,a:0,vx:V.v*.6,vy:0,w:0,I:V.m*(V.len*V.len+V.h*V.h)/12,kc,dc:1.2*Math.sqrt(kc*V.m/n),spin:0,
+   ly:-V.h/2-.14};
+  sim.best=-99;sim.stall=0;onEvent&&onEvent('spawn',sim.veh)}
+ function brk(b,why){b.broken=true;sim.broke++;onEvent&&onEvent('break',{b,a:nodes[b.a],z:nodes[b.b],why})}
+ sim.step=function(dt){
+  sim.t+=dt;const g=G*Math.min(1,sim.t/.9);
+  for(const n of nodes){n.fx=0;n.fy=-n.m*g}
+  for(const b of beams){if(b.broken)continue;const A=nodes[b.a],B=nodes[b.b];const dx=B.x-A.x,dy=B.y-A.y,l=Math.hypot(dx,dy)||1e-6,ux=dx/l,uy=dy/l;
+   let F=b.k*(l-b.L0);
+   if(b.M.tensionOnly&&F<0){b.f=0;b.s*=.99;continue}
+   const rv=(B.vx-A.vx)*ux+(B.vy-A.vy)*uy;
+   const T=F+b.c*rv;A.fx+=T*ux;A.fy+=T*uy;B.fx-=T*ux;B.fy-=T*uy;
+   b.f+=(F-b.f)*Math.min(1,dt*25);
+   b.s=b.f>=0?b.f/b.M.T:-b.f/b.Cmax;
+   if(sim.t>.3){if(b.s>sim.maxStress)sim.maxStress=Math.min(b.s,1);if(b.s>1)brk(b,'load')}}
+  const v=sim.veh;
+  if(v){const V=v.V,ca=Math.cos(v.a),sa=Math.sin(v.a),n=V.w.length;
+   let Fx=0,Fy=-V.m*G,Tq=0;
+   for(const lx of V.w){const rx=ca*lx-sa*v.ly,ry=sa*lx+ca*v.ly,px=v.x+rx,py=v.y+ry;
+    let bp=0,hit=null;
+    const test=(ax,ay,bx,by,ref)=>{const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;if(l2<1e-6)return;let l=Math.sqrt(l2),nx=-dy/l,ny=dx/l;if(ny<0){nx=-nx;ny=-ny}
+     if(ny<.3)return;const tr=((px-ax)*dx+(py-ay)*dy)/l2,t=Math.max(0,Math.min(1,tr)),qx=ax+dx*t,qy=ay+dy*t;
+     const s=(px-qx)*nx+(py-qy)*ny;if(s<-.55)return;let pen,mx=nx,my=ny;
+     if(tr>=0&&tr<=1)pen=V.r-s;else{const d=Math.hypot(px-qx,py-qy);if(s<0||d<1e-6)return;pen=V.r-d;mx=(px-qx)/d;my=(py-qy)/d}
+     if(pen>bp){bp=pen;hit={nx:mx,ny:my,t,ref}}};
+    test(-60,0,0,0,null);test(level.span,0,level.span+60,0,null);
+    for(const b of beams)if(!b.broken&&b.M.deck)test(nodes[b.a].x,nodes[b.a].y,nodes[b.b].x,nodes[b.b].y,b);
+    if(!hit)continue;
+    let gx=0,gy=0,A,B;if(hit.ref){A=nodes[hit.ref.a];B=nodes[hit.ref.b];gx=A.vx+(B.vx-A.vx)*hit.t;gy=A.vy+(B.vy-A.vy)*hit.t}
+    const wvx=v.vx-v.w*ry-gx,wvy=v.vy+v.w*rx-gy;
+    const N=Math.max(0,v.kc*bp-v.dc*(wvx*hit.nx+wvy*hit.ny));
+    const tx=hit.ny,ty=-hit.nx,vt=wvx*tx+wvy*ty;
+    const D=Math.max(-.8*N,Math.min(.8*N,(V.v-vt)*V.m*2.5/n));
+    const fx=N*hit.nx+D*tx,fy=N*hit.ny+D*ty;
+    Fx+=fx;Fy+=fy;Tq+=rx*(N*hit.ny)-ry*(N*hit.nx);
+    if(hit.ref){A.fx-=fx*(1-hit.t);A.fy-=fy*(1-hit.t);B.fx-=fx*hit.t;B.fy-=fy*hit.t;
+     hit.ref.w=(hit.ref.w||0)+(N-(hit.ref.w||0))*Math.min(1,dt*30);
+     if(hit.ref.w>hit.ref.M.wheel&&!hit.ref.broken)brk(hit.ref,'wheel')}
+   }
+   v.vx+=Fx/V.m*dt;v.vy+=Fy/V.m*dt;v.w+=Tq/v.I*dt;v.w*=1-2.2*dt;
+   v.x+=v.vx*dt;v.y+=v.vy*dt;v.a+=v.w*dt;v.spin+=v.vx*dt/V.r;
+  }
+  for(const n of nodes){if(n.fixed)continue;const wet=n.y<level.water;
+   if(wet&&!n.wet)onEvent&&onEvent('splash',n);n.wet=wet;
+   const drag=wet?5:sim.t<1.2?3:.6;
+   n.vx+=n.fx/n.m*dt;n.vy+=(n.fy/n.m+(wet?g*.7:0))*dt;n.vx*=1-drag*dt;n.vy*=1-drag*dt;
+   n.x+=n.vx*dt;n.y+=n.vy*dt}
+  if(sim.state!=='run')return;
+  if(!v){if(sim.t>sim.next)spawn();return}
+  if(v.x>sim.best+.2){sim.best=v.x;sim.stall=0}else sim.stall+=dt;
+  if(v.y<-1.5||Math.abs(v.a)>1.3){sim.state='fail';sim.reason=sim.broke?'Köprü yükü taşıyamadı.':v.y<-1.5?'Araç boşluğa düştü.':'Araç devrildi.';onEvent&&onEvent('fail')}
+  else if(sim.stall>5){sim.state='fail';sim.reason='Araç takıldı. Yol kopuk ya da çok sarkıyor.';onEvent&&onEvent('fail')}
+  else if(v.x>level.span+v.V.len/2+.3){sim.vi++;if(sim.vi>=level.veh.length){sim.state='win';onEvent&&onEvent('win')}else{sim.veh=null;sim.next=sim.t+.4}}
+ };
+ return sim;
+}
+if(typeof module!=='undefined')module.exports={MATS,VEH,LEVELS,Sim,costOf,blen,deck};
+
+const $=s=>document.querySelector(s),cv=$('#cv'),C=cv.getContext('2d');
+const KEY='kopru-ustasi-1';
+const DEF={sound:1,engine:1,vib:1,stress:1,grid:1,slow:1,shake:1,free:0,hq:1,land:1};
+let save={stars:{},des:{},set:{}};try{Object.assign(save,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const S=Object.assign({},DEF,save.set);
+const persist=()=>{save.set=S;try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+let li=0,L=LEVELS[0],design=[],undo=[],redo=[],mat='road',tool='build',mirror=false,hint=false,sim=null,speed=1,weak=[],sel=null,drag=null,started=false;
+let rot=false,tipT=0,W=0,H=0,DPR=1,cam={x:0,y:0,z:30},parts=[],shake=0,slowT=0,endT=0,T=0,bg=null;
+
+/* ---------- ses ---------- */
+let AC=null,eng=null,engG=null;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}}if(AC.state==='suspended')AC.resume()}
+function tone(f,d,type='sine',v=.12,when=0,to){if(!AC||!S.sound)return;const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
+function noise(d,f,v){if(!AC||!S.sound)return;const n=AC.sampleRate*d|0,buf=AC.createBuffer(1,n,AC.sampleRate),a=buf.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;fl.type='lowpass';fl.frequency.value=f;g.gain.value=v;s.connect(fl).connect(g).connect(AC.destination);s.start()}
+function engine(on,pitch){if(!AC)return;if(on&&S.sound&&S.engine){if(!eng){eng=AC.createOscillator();engG=AC.createGain();const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=260;eng.type='sawtooth';engG.gain.value=.07;eng.connect(f).connect(engG).connect(AC.destination);eng.start()}eng.frequency.value=pitch}else if(eng){eng.stop();eng=null}}
+const buzz=ms=>{if(S.vib)try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+
+/* ---------- kamera ---------- */
+const sx=x=>cam.x+x*cam.z, sy=y=>cam.y-y*cam.z, wx=X=>(X-cam.x)/cam.z, wy=Y=>(cam.y-Y)/cam.z;
+function fit(){const top=56,bot=($('#dock').offsetHeight||56)+4,rt=84;
+ const hi=Math.max(4,...L.anchors.map(a=>a[1]+1)),lo=Math.min(-4,...L.anchors.map(a=>a[1]-1.5));
+ const x0=-1.6,x1=L.span+1.6;cam.z=Math.min((W-rt-8)/(x1-x0),(H-top-bot)/(hi-lo),70);
+ cam.x=(W-rt)/2-(x0+x1)/2*cam.z;cam.y=top+(H-top-bot)/2+(hi+lo)/2*cam.z;bg=null}
+function resize(){DPR=Math.min(window.devicePixelRatio||1,S.hq?2.5:1.25);const vw=innerWidth,vh=innerHeight,el=$('#root');rot=!!S.land&&vh>vw;W=rot?vh:vw;H=rot?vw:vh;
+ el.classList.toggle('rot',rot);el.style.width=W+'px';el.style.height=H+'px';el.style.transform=rot?`translateX(${vw}px) rotate(90deg)`:'none';cv.width=W*DPR;cv.height=H*DPR;fit()}
+
+/* ---------- arka plan ---------- */
+const TH={day:{sky:['#3f8fd9','#bfe4f5'],m:['#8bb7cf','#5f93a8','#3f7268'],rock:['#8d6a4c','#5b4030'],grass:'#69a83a',water:['#2f9ec4','#0e4a73'],sun:'#fff6cf'},
+ forest:{sky:['#5aa7c7','#e3f1d8'],m:['#8fbfae','#57917a','#2f6b49'],rock:['#77604a','#453628'],grass:'#4f9134',water:['#2c9a8f','#0c4a4c'],sun:'#fffbe0'},
+ sunset:{sky:['#3b2d6b','#ff9a5a'],m:['#b36a7d','#80465f','#4d2b47'],rock:['#a4523a','#59291f'],grass:'#a98a35',water:['#c46a68','#2c2a55'],sun:'#ffd27a'},
+ night:{sky:['#050b1f','#263c6e'],m:['#22355c','#172744','#0d1a2f'],rock:['#46475c','#222438'],grass:'#2e5a4a',water:['#1b3d6b','#050f26'],sun:'#e8eeff',stars:1},
+ desert:{sky:['#4aa3df','#ffe3b0'],m:['#e0b07a','#c78a55','#a9663c'],rock:['#c4894f','#7d4f2c'],grass:'#d8b36a',water:['#3aa7a0','#135a66'],sun:'#fff1b8'},
+ autumn:{sky:['#6f93c9','#f6d9b8'],m:['#c08f7a','#9a6248','#7a4428'],rock:['#7c5b48','#4a3327'],grass:'#c07a2c',water:['#4f8fa8','#173e57'],sun:'#fff0c8'},
+ volcano:{sky:['#1a0b14','#7a2418'],m:['#4a1f25','#33141b','#1f0c12'],rock:['#4b3b3d','#241a1d'],grass:'#3a2c2c',water:['#ff8a1e','#a81c05'],sun:'#ff7a3c'},
+ snow:{sky:['#7f9fc4','#e6eef7'],m:['#c3d4e6','#94adc8','#66809e'],rock:['#6d7280','#3c414f'],grass:'#f4f8ff',water:['#6fa4c0','#21506f'],sun:'#ffffff',snow:1}};
+const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+function makeBg(){const t=TH[L.theme];bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H*DPR;const c=bg.getContext('2d');c.scale(DPR,DPR);
+ const hz=Math.min(H*.8,Math.max(H*.35,sy(0)));
+ let g=c.createLinearGradient(0,0,0,hz+80);g.addColorStop(0,t.sky[0]);g.addColorStop(1,t.sky[1]);c.fillStyle=g;c.fillRect(0,0,W,H);
+ const r=rnd(li*97+13);
+ if(t.stars)for(let i=0;i<120;i++){c.fillStyle=`rgba(255,255,255,${.2+r()*.8})`;c.fillRect(r()*W,r()*hz*.8,1.4,1.4)}
+ const sunx=W*.76,suny=hz*(L.theme==='sunset'?.72:.33);
+ g=c.createRadialGradient(sunx,suny,0,sunx,suny,110);g.addColorStop(0,t.sun);g.addColorStop(.22,t.sun);g.addColorStop(.25,t.sun+'55');g.addColorStop(1,t.sun+'00');c.fillStyle=g;c.fillRect(sunx-110,suny-110,220,220);
+ t.m.forEach((col,k)=>{const base=hz-70+k*38,amp=110-k*30;c.fillStyle=col;c.beginPath();c.moveTo(0,H);let y=base;
+  for(let x=0;x<=W+40;x+=k<2?34:14){y=base-amp*Math.abs(Math.sin(x*.011*(k+1)+k*2+li))-r()*(k<2?18:4);c.lineTo(x,y);if(k===2){c.lineTo(x+7,y-14-r()*14)}}c.lineTo(W,H);c.fill();
+  const f=c.createLinearGradient(0,base-amp,0,base+40);f.addColorStop(0,'#ffffff00');f.addColorStop(1,t.sky[1]+'66');c.fillStyle=f;c.fill()})}
+function cloud(x,y,s){C.beginPath();for(const[a,b,r]of[[0,0,18],[20,-9,23],[44,-2,18],[22,5,20]]){C.moveTo(x+(a+r)*s,y+b*s);C.arc(x+a*s,y+b*s,r*s,0,7)}C.fill()}
+function poly(pts,fill){C.beginPath();pts.forEach(([x,y],i)=>i?C.lineTo(sx(x),sy(y)):C.moveTo(sx(x),sy(y)));C.closePath();C.fillStyle=fill;C.fill()}
+function cliffs(){const t=TH[L.theme],z=cam.z,deep=L.water-30;
+ for(const side of[0,1]){const e=side?L.span:0,d=side?1:-1,far=e+d*80;
+  const g=C.createLinearGradient(0,sy(0),0,sy(L.water-4));g.addColorStop(0,t.rock[0]);g.addColorStop(1,t.rock[1]);
+  poly([[e,0],[far,0],[far,deep],[e-d*2.2,deep],[e-d*1.1,L.water],[e-d*.35,L.water*.6],[e,-2.5]],g);
+  const r=rnd(side+li*7+3);C.lineWidth=Math.max(1,z*.06);
+  for(let y=-1;y>L.water-3;y-=1.1){C.strokeStyle='#0000002e';C.beginPath();C.moveTo(sx(e),sy(y));for(let k=1;k<12;k++)C.lineTo(sx(e+d*k*1.3),sy(y+(r()-.5)*.6));C.stroke();
+   for(let k=0;k<3;k++){C.fillStyle='#ffffff14';const X=e+d*(.4+r()*12);C.fillRect(sx(X),sy(y-r()*.7),z*(.2+r()*.5),z*.14)}}
+  poly([[e,.02],[far,.02],[far,-.55],[e,-.55]],t.grass);
+  poly([[e,.1],[far,.1],[far,-.16],[e,-.16]],'#3a3f49');
+  C.strokeStyle='#f6d34a';C.setLineDash([z*.7,z*.6]);C.beginPath();C.moveTo(sx(e),sy(-.02));C.lineTo(sx(far),sy(-.02));C.stroke();C.setLineDash([]);
+  for(let k=0;k<6;k++)tree(e+d*(3+k*2.6+r()*1.5),.1,1.2+r()*1.3)}}
+function tree(x,y,h){const z=cam.z,X=sx(x),Y=sy(y);if(X<-60||X>W+60||L.theme==='volcano')return;
+ if(L.theme==='desert'){C.lineCap='round';C.lineJoin='round';C.strokeStyle='#4f7d3a';C.lineWidth=z*.24;C.beginPath();C.moveTo(X,Y);C.lineTo(X,Y-z*h);C.moveTo(X-z*h*.3,Y-z*h*.75);C.lineTo(X-z*h*.3,Y-z*h*.5);C.lineTo(X,Y-z*h*.45);C.lineTo(X+z*h*.3,Y-z*h*.55);C.lineTo(X+z*h*.3,Y-z*h*.85);C.stroke();return}C.fillStyle='#5b3d26';C.fillRect(X-z*.09,Y-z*h*.4,z*.18,z*h*.4);
+ for(let i=0;i<3;i++){const w=z*(.75-i*.17)*h/2,b=Y-z*h*(.28+i*.27);C.fillStyle=L.theme==='sunset'?'#6b4a2e':L.theme==='autumn'?(x*7%2<1?'#c9621f':'#a8401c'):L.theme==='night'?'#16382f':'#2f6b3a';C.beginPath();C.moveTo(X-w,b);C.lineTo(X,b-z*h*.45);C.lineTo(X+w,b);C.fill();
+  if(TH[L.theme].snow){C.fillStyle='#fff';C.beginPath();C.moveTo(X-w*.4,b-z*h*.27);C.lineTo(X,b-z*h*.45);C.lineTo(X+w*.4,b-z*h*.27);C.fill()}}}
+function structures(){const z=cam.z;
+ for(const[x,y]of L.piers||[]){const g=C.createLinearGradient(sx(x-.8),0,sx(x+.8),0);g.addColorStop(0,'#c9c6bd');g.addColorStop(1,'#77746e');poly([[x-.45,y],[x+.45,y],[x+.85,L.water-3],[x-.85,L.water-3]],g);poly([[x-.65,y+.05],[x+.65,y+.05],[x+.65,y-.3],[x-.65,y-.3]],'#e0ddd3')}
+ for(const[x,y]of L.towers||[]){const d=x<L.span/2?-1:1;const g=C.createLinearGradient(sx(x-.6),0,sx(x+.6),0);g.addColorStop(0,'#d86a4e');g.addColorStop(1,'#8c2f22');
+  poly([[x-.22,y+.5],[x+.22,y+.5],[x+d*.75+.3,0],[x+d*.75-.3,0]],g);
+  C.strokeStyle='#cfd5de';C.lineWidth=Math.max(1,z*.05);C.beginPath();C.moveTo(sx(x),sy(y));C.lineTo(sx(x+d*5),sy(0));C.stroke()}}
+function water(){const t=TH[L.theme],Y=sy(L.water);if(Y>H)return;const g=C.createLinearGradient(0,Y,0,Y+Math.max(60,cam.z*6));g.addColorStop(0,t.water[0]+'d0');g.addColorStop(1,t.water[1]+'f8');
+ C.fillStyle=g;C.beginPath();C.moveTo(0,H);for(let x=0;x<=W+12;x+=12)C.lineTo(x,Y+Math.sin(x*.045+T*2)*3+Math.sin(x*.017-T*1.3)*3);C.lineTo(W,H);C.fill();
+ C.strokeStyle='#ffffff40';C.lineWidth=1.5;for(let i=0;i<(S.hq?26:8);i++){const x=((i*137+T*14*(1+i%3))%(W+80))-40,y=Y+10+(i*29%140);if(y>H)continue;C.beginPath();C.moveTo(x,y);C.lineTo(x+14+i%5*5,y);C.stroke()}}
+
+/* ---------- köprü ---------- */
+function line(x1,y1,x2,y2,w,col){C.lineWidth=w;C.strokeStyle=col;C.beginPath();C.moveTo(x1,y1);C.lineTo(x2,y2);C.stroke()}
+const heat=s=>`hsl(${125-125*Math.min(1,s)},85%,52%)`;
+function beam(type,ax,ay,bx,by,stress,rest){const z=cam.z,M=MATS[type],X1=sx(ax),Y1=sy(ay),X2=sx(bx),Y2=sy(by),l=Math.hypot(X2-X1,Y2-Y1)||1,nx=-(Y2-Y1)/l,ny=(X2-X1)/l;C.lineCap='round';
+ if(M.tensionOnly){const slack=rest?Math.max(0,rest-Math.hypot(bx-ax,by-ay)):0,big=type==='xcable';C.lineWidth=Math.max(big?3:1.5,z*(big?.14:.07));C.strokeStyle=stress!=null?heat(stress):big?M.col:'#e4e9f0';C.beginPath();C.moveTo(X1,Y1);C.quadraticCurveTo((X1+X2)/2,(Y1+Y2)/2+slack*z*4,X2,Y2);C.stroke();return}
+ const w=Math.max(3,z*(M.deck?(type==='road'?.24:.3):{wood:.2,bamboo:.17,concrete:.36,carbon:.17,iron:.22}[type]||.24));
+ const along=(k,wd,col)=>line(X1+nx*w*k,Y1+ny*w*k,X2+nx*w*k,Y2+ny*w*k,wd,col);
+ const marks=(step,fn)=>{for(let d=step;d<l-step*.5;d+=step)fn(X1+(X2-X1)*d/l,Y1+(Y2-Y1)*d/l)};
+ line(X1,Y1+w*.35,X2,Y2+w*.35,w,'#0005');line(X1,Y1,X2,Y2,w,stress!=null?heat(stress):M.col);C.lineCap='butt';
+ if(type==='wood'){along(.22,w*.14,'#0003');along(-.24,w*.16,'#ffffff45')}
+ else if(type==='bamboo'){along(-.2,w*.18,'#ffffff55');marks(w*3,(x,y)=>line(x-nx*w*.55,y-ny*w*.55,x+nx*w*.55,y+ny*w*.55,w*.22,'#56701f'))}
+ else if(type==='steel'||type==='iron'||type==='titan'){along(-.42,w*.2,'#ffffff77');along(.42,w*.2,'#00000055');if(type!=='titan'){C.fillStyle='#0007';marks(w*1.4,(x,y)=>{C.beginPath();C.arc(x,y,w*.13,0,7);C.fill()})}else along(0,w*.1,'#ffffffaa')}
+ else if(type==='concrete'){along(-.3,w*.14,'#ffffff55');C.fillStyle='#0004';let k=0;marks(w*.7,(x,y)=>{const o=(k++%3-1)*w*.22;C.fillRect(x+nx*o,y+ny*o,w*.12,w*.12)})}
+ else if(type==='carbon'){marks(w*.9,(x,y)=>line(x-nx*w*.4,y-ny*w*.4,x+nx*w*.4+(X2-X1)/l*w*.5,y+ny*w*.4+(Y2-Y1)/l*w*.5,w*.2,'#ffffff33'));along(-.42,w*.14,'#6fe3ff99')}
+ if(M.deck){let ux=nx,uy=ny;if(uy>0){ux=-ux;uy=-uy}
+  marks(w*1.15,(px,py)=>line(px-ux*w*.5,py-uy*w*.5,px+ux*w*.3,py+uy*w*.3,1,'#0006'));
+  line(X1+ux*w*.55,Y1+uy*w*.55,X2+ux*w*.55,Y2+uy*w*.55,w*.34,type==='road'?'#3b3f47':type==='croad'?'#55595f':'#232830');
+  line(X1+ux*w*.55,Y1+uy*w*.55,X1+(X2-X1)*.5+ux*w*.55,Y1+(Y2-Y1)*.5+uy*w*.55,Math.max(1,w*.09),'#f6d34a')}}
+function joint(x,y,fixed){const X=sx(x),Y=sy(y),r=Math.max(3,cam.z*(fixed?.24:.14));
+ if(fixed){C.fillStyle='#b9b6ad';C.fillRect(X-r*1.2,Y-r*1.2,r*2.4,r*2.4);C.fillStyle='#ffc93c';C.beginPath();C.arc(X,Y,r*.75,0,7);C.fill();C.fillStyle='#33290a';C.beginPath();C.arc(X,Y,r*.3,0,7);C.fill()}
+ else{C.fillStyle='#28303c';C.beginPath();C.arc(X,Y,r,0,7);C.fill();C.fillStyle='#d9dee6';C.beginPath();C.arc(X-r*.2,Y-r*.2,r*.45,0,7);C.fill()}}
+const isAnchor=(x,y)=>L.anchors.some(a=>a[0]===x&&a[1]===y);
+
+/* ---------- araçlar ---------- */
+function rr(x,y,w,h,r,f){C.beginPath();C.roundRect?C.roundRect(x,y,w,h,r):C.rect(x,y,w,h);C.fillStyle=f;C.fill()}
+function vehicle(v){const V=v.V,l=V.len,h=V.h,t=v.type,b=-h/2,glass='#bfe6ff';C.save();C.translate(sx(v.x),sy(v.y));C.rotate(-v.a);C.scale(cam.z,-cam.z);
+ const g=C.createLinearGradient(0,h/2,0,b);g.addColorStop(0,'#ffffff');g.addColorStop(.25,V.col);g.addColorStop(1,V.col);
+ if(t==='car'){rr(-l/2,b,l,h*.55,.25,g);C.fillStyle=V.col;C.beginPath();C.moveTo(-1,b+h*.5);C.lineTo(-.6,h/2);C.lineTo(.5,h/2);C.lineTo(1.1,b+h*.5);C.fill();rr(-.6,b+h*.58,.55,h*.34,.08,glass);rr(.05,b+h*.58,.55,h*.34,.08,glass)}
+ else if(t==='pickup'){rr(-l/2,b,l,h*.5,.18,g);rr(-.1,b+h*.4,1.45,h*.6,.3,g);rr(.55,b+h*.6,.65,h*.3,.08,glass);rr(-1.85,b+h*.5,1.2,h*.3,.05,'#a9753f')}
+ else if(t==='van'||t==='bus'){rr(-l/2,b,l,h,.4,g);const n=t==='bus'?7:4,ww=(l-.6)/n;for(let i=0;i<n;i++)rr(-l/2+.3+i*ww,b+h*.48,ww-.16,h*.36,.08,glass);rr(-l/2,b+h*.25,l,h*.1,0,'#fff9')}
+ else if(t==='truck'){rr(-l/2,b,l,h*.22,.05,'#333b46');rr(-l/2,b+h*.22,l*.66,h*.76,.1,'#e9edf2');for(let x=-l/2+.3;x<l*.14;x+=.45)rr(x,b+h*.28,.06,h*.64,0,'#0002');rr(l*.2,b+h*.18,l*.3,h*.68,.3,g);rr(l*.34,b+h*.52,l*.13,h*.27,.08,glass)}
+ else if(t==='semi'){rr(-l/2,b,l,h*.16,0,'#333b46');rr(-l/2,b+h*.2,l*.73,h*.8,.12,'#f1f3f6');rr(-l/2+.2,b+h*.5,l*.73-.4,h*.14,0,V.col);rr(l*.27,b+h*.1,l*.23,h*.78,.35,g);rr(l*.38,b+h*.52,l*.09,h*.27,.08,glass)}
+ else if(t==='mixer'){rr(-l/2,b,l,h*.2,.05,'#333b46');C.save();C.translate(-l*.14,b+h*.6);C.rotate(.18);rr(-l*.3,-h*.34,l*.6,h*.68,h*.32,'#dfe3e8');for(let i=-2;i<3;i++)rr(i*l*.11+Math.sin(v.spin*.3)*.12,-h*.34,.14,h*.68,0,V.col);C.restore();rr(l*.23,b+h*.15,l*.27,h*.75,.3,g);rr(l*.36,b+h*.52,l*.11,h*.28,.08,glass)}
+ else if(t==='crane'){rr(-l/2,b,l,h*.34,.1,g);rr(l*.24,b+h*.3,l*.26,h*.55,.25,g);rr(l*.36,b+h*.5,l*.11,h*.25,.06,glass);rr(-l*.3,b+h*.34,l*.26,h*.34,.15,'#333b46');C.save();C.translate(-l*.2,b+h*.7);C.rotate(.1);rr(0,-.17,l*.78,.34,.08,g);for(let x=.3;x<l*.7;x+=.5)rr(x,-.17,.08,.34,0,'#0006');rr(l*.76,-.75,.06,.6,0,'#222');C.restore()}
+ else if(t==='heavy'){rr(-l/2,b,l*.76,h*.22,.05,'#333b46');rr(-l/2+.6,b+h*.22,l*.56,h*.72,.6,'#8d99a6');for(let x=-l/2+1.4;x<l*.14;x+=1.3)rr(x,b+h*.22,.18,h*.74,0,V.col);rr(l*.27,b+h*.05,l*.23,h*.82,.3,g);rr(l*.39,b+h*.52,l*.085,h*.27,.08,glass)}
+ else{rr(-l/2,b-.55,l,.9,.45,'#2d3128');rr(-l/2+.2,b+.2,l-.4,h*.42,.2,g);rr(-1.5,b+h*.55,2.8,h*.45,.4,g);rr(1.2,b+h*.7,3,.2,.08,'#3f4a27')}
+ rr(l/2-.14,b+h*.16,.14,.2,.04,'#fff3a0');
+ if(L.theme==='night'){const q=C.createLinearGradient(l/2,0,l/2+6,0);q.addColorStop(0,'#fff3a077');q.addColorStop(1,'#fff3a000');C.fillStyle=q;C.beginPath();C.moveTo(l/2,b+h*.25);C.lineTo(l/2+6,b+h*.7);C.lineTo(l/2+6,b-.5);C.fill()}
+ for(const x of V.w){C.save();C.translate(x,v.ly);C.rotate(-v.spin);const r=V.r;C.fillStyle='#171a20';C.beginPath();C.arc(0,0,r,0,7);C.fill();C.fillStyle='#c8ced8';C.beginPath();C.arc(0,0,r*.55,0,7);C.fill();C.strokeStyle='#4a505c';C.lineWidth=r*.13;for(let i=0;i<3;i++){C.rotate(2.094);C.beginPath();C.moveTo(0,0);C.lineTo(r*.52,0);C.stroke()}C.restore()}
+ C.restore();
+ C.font='700 12px Rubik,sans-serif';C.textAlign='center';const s=(V.m/1000).toLocaleString('tr')+' t',X=sx(v.x),Y=sy(v.y+h/2)-12;rr(X-22,Y-12,44,17,6,'#000a');C.fillStyle='#fff';C.fillText(s,X,Y+1)}
+
+/* ---------- çizim ---------- */
+function frame(){if(!bg)makeBg();C.setTransform(1,0,0,1,0,0);C.drawImage(bg,0,0);C.setTransform(DPR,0,0,DPR,0,0);
+ const t=TH[L.theme];C.fillStyle=L.theme==='night'?'#ffffff18':'#ffffffaa';for(let i=0;i<4;i++)cloud((i*190+T*(5+i*2))%(W+200)-100,90+i*37%130,.7+i%2*.5);
+ C.save();if(shake>0&&S.shake)C.translate((Math.random()-.5)*shake*14,(Math.random()-.5)*shake*14);
+ cliffs();structures();
+ if(!sim){ if(S.grid){C.fillStyle='#ffffff55';const hi=Math.max(6,...L.anchors.map(a=>a[1]));if(cam.z>9)for(let x=0;x<=L.span;x++)for(let y=Math.ceil(L.water+1);y<=hi;y++)C.fillRect(sx(x)-1,sy(y)-1,2,2)}
+  if(hint){C.globalAlpha=.55;C.setLineDash([6,6]);for(const b of L.sol())line(sx(b[1]),sy(b[2]),sx(b[3]),sy(b[4]),3,MATS[b[0]].deck?'#ffe27a':MATS[b[0]].col);C.setLineDash([]);C.globalAlpha=1}
+  const ord=[...design].sort((a,b)=>(MATS[a[0]].deck?1:0)-(MATS[b[0]].deck?1:0));
+  for(const b of ord)beam(b[0],b[1],b[2],b[3],b[4]);
+  for(const b of weak){C.globalAlpha=.5+.4*Math.sin(T*6);line(sx(b[1]),sy(b[2]),sx(b[3]),sy(b[4]),6,'#ff3b30');C.globalAlpha=1}
+  const seen={};for(const b of design)for(const[x,y]of[[b[1],b[2]],[b[3],b[4]]])if(!seen[x+','+y]){seen[x+','+y]=1;joint(x,y,isAnchor(x,y))}
+  for(const[x,y]of L.anchors){joint(x,y,true)}
+  if(sel){C.strokeStyle='#ffc93c';C.lineWidth=3;C.beginPath();C.arc(sx(sel[0]),sy(sel[1]),14+Math.sin(T*5)*2,0,7);C.stroke();if(!drag)reach(sel)}
+  if(drag&&drag.mode==='beam'){reach(drag.from);if(drag.to){const[a,b]=drag.from,[c,d]=drag.to;C.globalAlpha=.85;beam(mat,a,b,c,d);C.globalAlpha=1;joint(c,d,isAnchor(c,d));
+     const len=Math.hypot(c-a,d-b),s=`${len.toFixed(1)} m · ${Math.round(len*MATS[mat].cost)} ₺`,X=Math.max(70,Math.min(W-70,drag.px)),Y=drag.py-64;C.font='700 13px Rubik,sans-serif';C.textAlign='center';rr(X-62,Y-15,124,23,8,'#000c');C.fillStyle='#ffc93c';C.fillText(s,X,Y+1)}}
+ }else{
+  const N=sim.nodes;const ord=[...sim.beams].sort((a,b)=>(a.M.deck?1:0)-(b.M.deck?1:0));
+  for(const b of ord)if(!b.broken)beam(b.type,N[b.a].x,N[b.a].y,N[b.b].x,N[b.b].y,S.stress?b.s:null,b.L0);
+  const used=new Set();for(const b of sim.beams)if(!b.broken){used.add(b.a);used.add(b.b)}
+  N.forEach((n,i)=>{if(used.has(i)||n.fixed)joint(n.x,n.y,n.fixed)});
+  for(const[x,y]of L.anchors)joint(x,y,true);
+  if(sim.veh)vehicle(sim.veh)}
+ for(const p of parts){C.save();C.translate(sx(p.x),sy(p.y));C.rotate(p.a);C.globalAlpha=Math.min(1,p.life);const s=p.s*cam.z;C.fillStyle=p.c;C.fillRect(-s/2,-s*p.k/2,s,s*p.k);C.restore()}
+ C.globalAlpha=1;water();C.restore();
+ if(t.snow){C.fillStyle='#fffc';for(let i=0;i<(S.hq?90:30);i++){const x=(i*97+Math.sin(T+i)*20+T*9)%W,y=(i*53+T*(22+i%5*9))%H;C.beginPath();C.arc(x,y,1+i%3*.7,0,7);C.fill()}}}
+function reach(p){C.strokeStyle='#ffffff66';C.lineWidth=1.5;C.setLineDash([5,5]);C.beginPath();C.arc(sx(p[0]),sy(p[1]),MATS[mat].max*cam.z,0,7);C.stroke();C.setLineDash([])}
+
+/* ---------- parçacık ---------- */
+function burst(x,y,c,n,v,s,k){if(!S.hq)n=n/3|0;for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*v,vy:Math.random()*v*.7,a:Math.random()*6,w:(Math.random()-.5)*9,life:1+Math.random(),c,s:s*(.5+Math.random()),k})}
+function onSim(ev,d){
+ if(ev==='break'){const{b,a,z}=d,c=b.M.col;
+  for(let i=1;i<5;i++)burst(a.x+(z.x-a.x)*i/5,a.y+(z.y-a.y)*i/5,c,2,3,.8,.22);burst((a.x+z.x)/2,(a.y+z.y)/2,['steel','iron','titan','hroad'].includes(b.type)?'#ffd36b':'#e9d2ac',14,7,.12,1);
+  noise(.35,['steel','iron','titan'].includes(b.type)?3500:1400,.5);tone(110,.3,'square',.1,0,45);buzz(60);shake=Math.min(1,shake+.5);if(sim.broke===1&&S.slow)slowT=1.4}
+ if(ev==='splash'){burst(d.x,L.water,'#d8f4ff',16,6,.16,1);noise(.5,900,.35)}
+ if(ev==='spawn'){tone(330,.12,'square',.07);tone(330,.14,'square',.07,.18)}
+ if(ev==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.35,'triangle',.14,i*.11));buzz(120);for(let i=0;i<9;i++)burst(L.span*i/8,3,['#ffc93c','#ff5a4d','#35c46a','#5cc8ff'][i%4],14,7,.2,.6)}
+ if(ev==='fail'){tone(220,.7,'sawtooth',.1,.1,70);buzz([80,50,160])}}
+
+/* ---------- döngü ---------- */
+let last=0;
+function loop(now){const dt=Math.min(.033,(now-last)/1000||.016);last=now;T+=dt;
+ if(sim&&!$('#layer').firstChild){let sp=speed;if(slowT>0){slowT-=dt;sp*=.3}
+  const h=1/1800;let n=Math.round(dt*sp/h);while(n--)sim.step(h);
+  engine(sim.state==='run'&&!!sim.veh,sim.veh?35+Math.abs(sim.veh.vx)*11+(sim.veh.V.m<6000?30:0):40);
+  if(sim.state!=='run'){endT+=dt;if(endT>(sim.state==='win'?1.3:2.6))finish()}
+  hud()}else engine(false);
+ shake=Math.max(0,shake-dt*2);
+ for(const p of parts){p.vy-=9*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.w*dt;p.life-=dt*.7;if(p.y<L.water)p.life-=dt*4}
+ parts=parts.filter(p=>p.life>0);
+ frame();requestAnimationFrame(loop)}
+
+/* ---------- arayüz ---------- */
+function hud(){const c=costOf(design);$('#title b').textContent=`${li+1}. ${L.name}`;
+ $('#title span').textContent=sim?`Araç ${Math.min(sim.vi+1,L.veh.length)}/${L.veh.length} · En yüksek gerilme %${Math.round(sim.maxStress*100)}`:S.free?`${L.span} m · ${c} ₺ · serbest mod`:`${L.span} m · ${c} / ${L.budget} ₺`;
+ const f=sim?sim.maxStress:c/L.budget,i=$('#bar i');i.style.width=Math.min(100,f*100)+'%';i.style.background=sim?heat(sim.maxStress):f>1?'var(--bad)':'var(--go)'}
+function btn(html,fn,cls,parent){const b=document.createElement('button');b.innerHTML=html;b.className=cls||'';b.onclick=()=>{audio();tone(520,.05,'triangle',.05);fn()};parent&&parent.appendChild(b);return b}
+function dock(){const m=$('#mats'),t=$('#tools');m.innerHTML='';t.innerHTML='';
+ if(sim){btn('<em>■</em>Düzenle',stop,'',t);for(const v of[.5,1,2])btn(`<em>${v}×</em>Hız`,()=>{speed=v;dock()},speed===v?'on':'',t);btn('<em>◐</em>Gerilme',()=>{S.stress^=1;persist();dock()},S.stress?'on':'',t)}
+ else{for(const k of L.mats){const M=MATS[k];btn(`<i style="background:${M.col}"></i>${M.name}<small>${M.cost} ₺/m · en çok ${M.max} m</small>`,()=>{mat=k;tool='build';dock()},mat===k&&tool==='build'?'on':'',m)}
+  btn('<em>✕</em>Sil',()=>{tool=tool==='del'?'build':'del';sel=null;dock()},tool==='del'?'on':'',t);
+  const u=btn('<em>↶</em>Geri',()=>hist(undo,redo),'',t);u.disabled=!undo.length;
+  const r=btn('<em>↷</em>İleri',()=>hist(redo,undo),'',t);r.disabled=!redo.length;
+  btn('<em>⇋</em>Ayna',()=>{mirror=!mirror;dock()},mirror?'on':'',t);
+  btn('<em>💡</em>İpucu',()=>{hint=!hint;dock()},hint?'on':'',t);
+  btn('<em>▶</em>Test et',start,'go',t)}
+ if(sim)$('#tip').hidden=true;hud()}
+function tip(s){const t=$('#tip');t.textContent=s;t.hidden=false;clearTimeout(tipT);tipT=setTimeout(()=>t.hidden=true,8000)}
+function store(){save.des[li]=design;persist()}
+function change(fn){const before=JSON.stringify(design);fn();if(JSON.stringify(design)!==before){undo.push(before);if(undo.length>80)undo.shift();redo=[];weak=[];store();dock()}}
+function hist(a,b){if(!a.length)return;b.push(JSON.stringify(design));design=JSON.parse(a.pop());sel=null;weak=[];store();dock()}
+const same=(b,x1,y1,x2,y2)=>(b[1]===x1&&b[2]===y1&&b[3]===x2&&b[4]===y2)||(b[1]===x2&&b[2]===y2&&b[3]===x1&&b[4]===y1);
+function add(a,b){change(()=>{const put=(x1,y1,x2,y2)=>{if(x1===x2&&y1===y2)return;design=design.filter(q=>!same(q,x1,y1,x2,y2));design.push([mat,x1,y1,x2,y2])};
+ put(a[0],a[1],b[0],b[1]);if(mirror)put(L.span-a[0],a[1],L.span-b[0],b[1])});tone(mat==='wood'||mat==='road'?240:420,.09,'square',.08);buzz(8)}
+function points(){const o=L.anchors.map(a=>[...a]);for(const b of design)o.push([b[1],b[2]],[b[3],b[4]]);return o}
+function nodeAt(X,Y,r){let best=null,bd=r;for(const p of points()){const d=Math.hypot(sx(p[0])-X,sy(p[1])-Y);if(d<bd){bd=d;best=p}}return best}
+function legal(x,y){return x>=0&&x<=L.span&&y>=Math.ceil(L.water+1)&&y<=14}
+function target(from,X,Y){const max=MATS[mat].max+1e-6,x=wx(X),y=wy(Y);
+ const n=nodeAt(X,Y,24);if(n&&Math.hypot(n[0]-from[0],n[1]-from[1])<=max&&(n[0]!==from[0]||n[1]!==from[1]))return n;
+ let best=null,bd=1e9;const R=Math.ceil(max);for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++){const px=from[0]+i,py=from[1]+j;if((!i&&!j)||Math.hypot(i,j)>max||!legal(px,py))continue;const d=Math.hypot(px-x,py-y);if(d<bd){bd=d;best=[px,py]}}
+ return best}
+function erase(X,Y){let k=-1,bd=18;design.forEach((b,i)=>{const ax=sx(b[1]),ay=sy(b[2]),dx=sx(b[3])-ax,dy=sy(b[4])-ay,t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy))),d=Math.hypot(X-ax-dx*t,Y-ay-dy*t);if(d<bd){bd=d;k=i}});
+ if(k<0)return;const b=design[k];change(()=>{design.splice(k,1);if(mirror){const j=design.findIndex(q=>same(q,L.span-b[1],b[2],L.span-b[3],b[4]));if(j>=0)design.splice(j,1)}});noise(.12,1800,.2);buzz(8)}
+const P=e=>rot?[e.clientY,innerWidth-e.clientX]:[e.clientX,e.clientY];
+const ptr=new Map();let pinch=null;
+cv.onpointerdown=e=>{audio();cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,P(e));
+ if(ptr.size===2){drag=null;const[a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2};return}
+ const[X,Y]=P(e);drag={mode:'pan',x:X,y:Y,px:X,py:Y,moved:false};
+ if(!sim){if(tool==='del'){drag.mode='del';erase(X,Y)}else{const n=nodeAt(X,Y,28);if(n){drag.mode='beam';drag.from=n;drag.to=null}}}};
+cv.onpointermove=e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,P(e));
+ if(pinch&&ptr.size>=2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,x=wx(pinch.mx),y=wy(pinch.my);cam.z=Math.max(7,Math.min(110,cam.z*d/(pinch.d||d)));cam.x=mx-x*cam.z;cam.y=my+y*cam.z;pinch={d,mx,my};bg=null;return}
+ if(!drag)return;const[X,Y]=P(e);if(Math.hypot(X-drag.x,Y-drag.y)>10)drag.moved=true;
+ if(drag.mode==='pan'&&drag.moved){cam.x+=X-drag.px;cam.y+=Y-drag.py}
+ if(drag.mode==='del')erase(X,Y);
+ if(drag.mode==='beam'&&drag.moved)drag.to=target(drag.from,X,Y);
+ drag.px=X;drag.py=Y};
+cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);const cancel=e.type==='pointercancel';
+ if(pinch){if(ptr.size<2){pinch=null;bg=null;drag=null}return}
+ const d=drag;drag=null;if(!d||cancel||sim){return}
+ if(d.mode==='pan'&&d.moved)bg=null;
+ if(d.mode==='beam'){if(d.moved){if(d.to){add(d.from,d.to);sel=null}}
+   else if(sel&&(sel[0]!==d.from[0]||sel[1]!==d.from[1])&&Math.hypot(sel[0]-d.from[0],sel[1]-d.from[1])<=MATS[mat].max+1e-6){add(sel,d.from);sel=d.from}
+   else sel=sel&&sel[0]===d.from[0]&&sel[1]===d.from[1]?null:d.from}
+ else if(d.mode==='pan'&&!d.moved&&sel&&tool==='build'){const[X,Y]=P(e),p=target(sel,X,Y);if(p&&Math.hypot(sx(p[0])-X,sy(p[1])-Y)<Math.max(28,cam.z*.7)){add(sel,p);sel=p}else sel=null}};
+cv.onwheel=e=>{const[X,Y]=P(e),x=wx(X),y=wy(Y);cam.z=Math.max(7,Math.min(110,cam.z*(e.deltaY<0?1.12:.89)));cam.x=X-x*cam.z;cam.y=Y+y*cam.z;bg=null};
+
+/* ---------- akış ---------- */
+function start(){if(!design.some(b=>MATS[b[0]].deck)){tip('Araçların geçmesi için önce iki yaka arasına yol döşemelisin.');return}
+ if(!S.free&&costOf(design)>L.budget){tip('Bütçeyi aştın. Bazı parçaları sil ya da daha ucuz malzeme kullan.');return}
+ sel=null;weak=[];parts=[];endT=0;slowT=0;sim=Sim(L,design,onSim);dock()}
+function stop(){if(sim){weak=design.filter((b,i)=>sim.beams[i]&&sim.beams[i].broken)}sim=null;parts=[];engine(false);dock();if(weak.length)tip('Kırmızı yanıp sönen parçalar kırıldı. Orayı güçlendir ya da destekle.')}
+function screen(id){const l=$('#layer');l.innerHTML=`<div class="screen" id="${id}"><div class="box"></div></div>`;return l.querySelector('.box')}
+const close=()=>{$('#layer').innerHTML=''};
+const starStr=n=>'★★★'.slice(0,n)+'☆☆☆'.slice(n);
+function finish(){const win=sim.state==='win',c=costOf(design);endT=-1e9;engine(false);const b=screen('result');let st=0;
+ if(win&&!S.free){st=c<=costOf(L.sol())?3:c<=L.budget*.92?2:1;save.stars[li]=Math.max(st,save.stars[li]||0);persist()}
+ const k=document.createElement('div');k.className='card';b.appendChild(k);
+ k.innerHTML=win?`<h2>Köprü sağlam!</h2><div class="stars">${S.free?'✓':starStr(st)}</div><p>Maliyet ${c} ₺ · En yüksek gerilme %${Math.round(sim.maxStress*100)} · Kırılan parça ${sim.broke}</p>${!S.free&&st<3?`<p>3 yıldız için maliyet en fazla ${costOf(L.sol())} ₺ olmalı.</p>`:''}`:`<h2>Köprü geçilemedi</h2><p>${sim.reason}</p><p>Kırılan parça: ${sim.broke}. Düzenleme ekranında kırılan yerler kırmızı görünür.</p>`;
+ if(win&&li<LEVELS.length-1)btn('Sonraki bölüm ▶',()=>{close();load(li+1)},'go big',b);
+ if(win&&li===LEVELS.length-1)k.insertAdjacentHTML('beforeend','<p><b>Tebrikler, tüm bölümleri bitirdin. Artık gerçek bir köprü ustasısın!</b></p>');
+ btn(win?'Köprüyü geliştir':'Köprüyü düzelt',()=>{close();stop()},'big'+(win?'':' go'),b);
+ btn('Tekrar izle',()=>{close();sim=null;start()},'',b);btn('Bölümler',()=>{stop();levels()},'',b)}
+function load(i){li=i;L=LEVELS[i];sim=null;design=(save.des[i]||[]).filter(b=>L.mats.includes(b[0]));undo=[];redo=[];weak=[];sel=null;hint=false;tool='build';mat='road';parts=[];started=true;dock();fit();tip(L.tip+' (Bir noktadan sürükle. İki parmakla yakınlaştır.)')}
+function menu(){const b=screen('menu');b.insertAdjacentHTML('beforeend','<h1>KÖPRÜ <br>USTASI</h1><p class="sub">Kur, test et, yıkılmasın.</p>');
+ btn('▶ Oyna',levels,'go big',b);const r=document.createElement('div');r.className='row';b.appendChild(r);btn('📘 Nasıl oynanır',()=>help(menu),'big',r).style.flex=1;btn('⚙ Ayarlar',()=>settings(menu),'big',r).style.flex=1}
+function levels(){const b=screen('levels');b.insertAdjacentHTML('beforeend','<h2>Bölümler</h2>');
+ LEVELS.forEach((l,i)=>{const open=S.free||i===0||save.stars[i-1]||save.stars[i];const x=btn(`<b>${i+1}</b><span>${l.name}<small>${l.span} m · ${l.veh.map(v=>VEH[v].name+' '+VEH[v].m/1000+' t').join(', ')}<br>${l.mats.map(m=>MATS[m].name).join(', ')}</small></span><span class="stars">${open?starStr(save.stars[i]||0):'🔒'}</span>`,()=>{close();load(i)},'lv',b);x.disabled=!open});
+ btn('‹ Ana menü',menu,'',b)}
+function help(back){const b=screen('help');const rows=Object.values(MATS).map(M=>`<tr><td>${M.name}</td><td>${M.cost}</td><td>${M.max}</td><td>${M.T/1000}</td><td>${M.C?M.C/1000:'—'}</td><td>${M.mass}</td></tr>`).join('');
+ b.insertAdjacentHTML('beforeend',`<h2>Nasıl oynanır</h2><div class="card">
+<h3>Amaç</h3><p>Bütçeyi aşmadan köprü kur, sonra <b>Test et</b>'e bas. Tüm araçlar karşıya geçerse bölüm biter.</p>
+<h3>Kontroller</h3><ul><li>Sarı bağlantı noktasından veya bir düğümden sürükleyip bırak.</li><li>Ya da bir düğüme dokun, sonra hedef noktaya dokun. Zincirleme devam eder.</li><li><b>Sil</b> açıkken parçaya dokun ya da üstünden kaydır.</li><li><b>Ayna</b> köprünün öbür yarısını otomatik yapar.</li><li><b>İpucu</b> örnek bir çözümü kesik çizgiyle gösterir.</li><li>Boş alandan sürükle: kaydır. İki parmak: yakınlaştır. ⤢: sığdır.</li></ul>
+<h3>Malzemeler</h3><table><tr><th>Ad</th><th>₺/m</th><th>Boy m</th><th>Çekme kN</th><th>Basma kN</th><th>kg/m</th></tr>${rows}</table>
+<ul><li><b>Bambu</b>: en ucuz, hafif, küçük köprüler için.</li><li><b>Ahşap, Demir, Çelik, Titanyum</b>: giderek güçlenir ve pahalanır.</li><li><b>Beton</b>: basınca çok güçlü, ağır. Kemerlerde kullan.</li><li><b>Karbon</b>: çok hafif ve güçlü, en pahalısı.</li><li><b>Halat, Kalın Halat</b>: yalnızca çekme taşır.</li></ul>
+<p>Araçlar yalnızca <b>yol</b> üzerinde gider. Tekerlek sınırı: ahşap yol 68 kN, çelik yol 160 kN, beton yol 240 kN. Uzun parçalar basınç altında daha kolay burkulur.</p>
+<h3>Fizik ipuçları</h3><ul><li><b>Üçgen</b> şeklini korur. Kare ise yamulup çöker.</li><li>Köprü derinleştikçe alt ve üst parçalardaki kuvvet azalır.</li><li><b>Halat</b> sadece çekilir, itilince gevşer. Kuleden yola ger.</li><li>Ayakları kullan: açıklık kısalınca yük çok azalır.</li><li>Test sırasında <b>yeşil</b> rahat, <b>sarı</b> zorlanan, <b>kırmızı</b> kopmak üzere demektir.</li></ul>
+<h3>Yıldızlar</h3><p>★ geçmek, ★★ bütçenin %92'sinin altında kalmak, ★★★ örnek tasarımın maliyetini geçmemek.</p></div>`);
+ btn('‹ Geri',back,'go big',b)}
+function settings(back){const b=screen('settings');b.insertAdjacentHTML('beforeend','<h2>Ayarlar</h2>');const k=document.createElement('div');k.className='card';k.style.cssText='display:flex;flex-direction:column;gap:12px';b.appendChild(k);
+ for(const[key,label]of[['sound','Ses efektleri'],['engine','Motor sesi'],['vib','Titreşim'],['stress','Gerilme renkleri'],['grid','Izgara noktaları'],['slow','Kırılınca ağır çekim'],['shake','Ekran sarsıntısı'],['hq','Yüksek grafik kalitesi'],['free','Serbest mod (sınırsız bütçe, tüm bölümler)'],['land','Yatay oyun (dik tutulunca ekranı döndür)']]){
+  const r=document.createElement('div');r.className='opt';r.innerHTML=`<span>${label}</span>`;k.appendChild(r);btn(S[key]?'Açık':'Kapalı',()=>{S[key]=S[key]?0:1;persist();if(key==='hq'||key==='land')resize();settings(back)},S[key]?'on':'',r)}
+ let armed=false;const x=btn('İlerlemeyi sıfırla',()=>{if(!armed){armed=true;x.textContent='Emin misin? Silmek için tekrar dokun';return}save={stars:{},des:{},set:S};design=[];undo=[];redo=[];persist();if(started)dock();x.textContent='İlerleme silindi'},'',b);
+ btn('‹ Geri',back,'go big',b)}
+$('#bBack').onclick=()=>{audio();if(sim)stop();levels()};
+$('#bFit').onclick=fit;
+$('#bSet').onclick=()=>{audio();settings(()=>{close();dock()})};
+addEventListener('resize',resize);
+load(0);resize();menu();requestAnimationFrame(loop);
+
+</script>
+
+</body></html>
